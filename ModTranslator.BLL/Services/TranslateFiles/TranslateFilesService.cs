@@ -11,7 +11,6 @@ namespace ModTranslator.BLL.Services.TranslateFiles
 {
     public class TranslateFilesService : ITranslateFilesService
     {
-        private readonly SemaphoreSlim _concurrentRequestsLimiter;
         private readonly AppSettings _appSettings;
         private readonly HttpClient _httpClient;
         private string LanguageCode = "";
@@ -24,7 +23,6 @@ namespace ModTranslator.BLL.Services.TranslateFiles
         {
             _httpClient = httpClient;
             _appSettings = appSettings;
-            _concurrentRequestsLimiter = new(appSettings.RequestsSettings.MaxConcurrentRequests);
         }
 
         /// <summary>
@@ -35,6 +33,8 @@ namespace ModTranslator.BLL.Services.TranslateFiles
         /// <returns>A tuple indicating success and a message describing the outcome.</returns>
         public async Task<(bool isSuccess, string message)> TranslateFiles(TranslationRequest request)
         {
+            HasErrors = false;
+
             if (_appSettings.APISettings.ApiKey == "Put your API key here and edit Url and Model to match yours.")
             {
                 return (false, "Go into the appsettings.json file and input your API settings.");
@@ -94,19 +94,34 @@ namespace ModTranslator.BLL.Services.TranslateFiles
                 }
 
                 using SemaphoreSlim fileWriteLock = new(1, 1);
-                var workChannel = Channel.CreateUnbounded<(int index, string line)>();
-                HashSet<int> processedIndices = [];
+                Channel<List<string>> workChannel = Channel.CreateUnbounded<List<string>>();
 
                 _ = Task.Run(async () =>
                 {
-                    foreach (var (line, index) in fileLines.Select((l, i) => (l, i)))
+                    List<string> batch = [];
+
+                    foreach (string line in fileLines)
                     {
-                        if (!line.Trim().StartsWith(LanguageCode) && !processedIndices.Contains(index))
+                        string trimmedLine = line.Trim();
+                        if (trimmedLine.StartsWith(LanguageCode))
                         {
-                            _ = processedIndices.Add(index);
-                            await workChannel.Writer.WriteAsync((index, line));
+                            continue;
+                        }
+
+                        batch.Add(trimmedLine);
+
+                        if (batch.Count >= _appSettings.RequestsSettings.MaxLengthOfRequests)
+                        {
+                            await workChannel.Writer.WriteAsync(batch);
+                            batch = [];
                         }
                     }
+
+                    if (batch.Count > 0)
+                    {
+                        await workChannel.Writer.WriteAsync(batch);
+                    }
+
                     workChannel.Writer.Complete();
                 });
 
@@ -117,12 +132,9 @@ namespace ModTranslator.BLL.Services.TranslateFiles
                     {
                         while (await workChannel.Reader.WaitToReadAsync())
                         {
-                            while (workChannel.Reader.TryRead(out var task))
+                            while (workChannel.Reader.TryRead(out List<string>? batch))
                             {
-                                var (index, line) = task;
-
-                                List<string> linesToTranslate = [line.Trim()];
-                                string? translation = await GetTranslationFromAPI(linesToTranslate);
+                                string? translation = await GetTranslationFromAPI(batch);
 
                                 if (translation == null)
                                 {
@@ -130,7 +142,7 @@ namespace ModTranslator.BLL.Services.TranslateFiles
                                     continue;
                                 }
 
-                                List<string> outputLines = ProcessTranslation(linesToTranslate, translation);
+                                List<string> outputLines = ProcessTranslation(batch, translation);
 
                                 await fileWriteLock.WaitAsync();
                                 try
@@ -139,7 +151,7 @@ namespace ModTranslator.BLL.Services.TranslateFiles
                                 }
                                 finally
                                 {
-                                    fileWriteLock.Release();
+                                    _ = fileWriteLock.Release();
                                 }
                             }
                         }
@@ -157,79 +169,6 @@ namespace ModTranslator.BLL.Services.TranslateFiles
             }
 
             return (!HasErrors, result);
-        }
-
-        /// <summary>
-        /// Processes a group of lines for translation by sending them to the translation API, 
-        /// then appends the translated results to the output file in a thread-safe manner.
-        /// </summary>
-        /// <param name="fileLines">All lines from the original file.</param>
-        /// <param name="startIndex">The starting index of lines to translate.</param>
-        /// <param name="outputFilePath">The path of the file to append translated lines to.</param>
-        /// <param name="fileWriteLock">A semaphore to synchronize file write access.</param>
-        /// <param name="processedIndices">A set tracking which line indices have been processed.</param>
-        /// <param name="lockObject">An object used for locking when accessing shared collections.</param>
-        /// <returns>A Task representing the asynchronous operation.</returns>
-        private async Task ProcessTranslationGroup(
-            List<string> fileLines,
-            int startIndex,
-            string outputFilePath,
-            SemaphoreSlim fileWriteLock,
-            HashSet<int> processedIndices,
-            object lockObject)
-        {
-            await _concurrentRequestsLimiter.WaitAsync();
-            try
-            {
-                List<string> linesBeingTranslated = [];
-                List<int> indicesBeingTranslated = [];
-
-                lock (lockObject)
-                {
-                    for (int i = startIndex; i < fileLines.Count; i++)
-                    {
-                        if (!processedIndices.Contains(i))
-                        {
-                            linesBeingTranslated.Add(fileLines[i].Trim());
-                            indicesBeingTranslated.Add(i);
-                            _ = processedIndices.Add(i);
-                        }
-
-                        if (linesBeingTranslated.Count >= _appSettings.RequestsSettings.MaxLengthOfRequests)
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                if (linesBeingTranslated.Count == 0)
-                {
-                    return;
-                }
-
-                string? translation = await GetTranslationFromAPI(linesBeingTranslated);
-
-                if (translation == null)
-                {
-                    return;
-                }
-
-                List<string> outputContent = ProcessTranslation(linesBeingTranslated, translation);
-
-                await fileWriteLock.WaitAsync();
-                try
-                {
-                    await File.AppendAllTextAsync(outputFilePath, string.Join('\n', outputContent) + Environment.NewLine);
-                }
-                finally
-                {
-                    _ = fileWriteLock.Release();
-                }
-            }
-            finally
-            {
-                _ = _concurrentRequestsLimiter.Release();
-            }
         }
 
         /// <summary>

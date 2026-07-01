@@ -195,32 +195,14 @@ namespace ModTranslator.BLL.Services.ValidateFiles
 
             foreach (string line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))
+                // Non key/value lines (header, section markers, comments, blanks) don't match.
+                Match match = LocalizationLineRegex().Match(line);
+                if (!match.Success)
                 {
                     continue;
                 }
 
-                if (line.StartsWith(originalCode) || line.StartsWith(newCode))
-                {
-                    continue;
-                }
-
-                int separatorIndex = line.IndexOf(':');
-                if (separatorIndex == -1)
-                {
-                    continue;
-                }
-
-                string key = line[..separatorIndex].Trim();
-                string value = line[(separatorIndex + 1)..].Trim();
-
-                Match match = ValueWithOptionalNumberRegex().Match(value);
-                if (match.Success)
-                {
-                    value = match.Groups[2].Value.Trim(' ', '"');
-                }
-
-                dictionary[key] = value;
+                dictionary[match.Groups["key"].Value] = match.Groups["value"].Value;
             }
 
             return dictionary;
@@ -307,7 +289,11 @@ namespace ModTranslator.BLL.Services.ValidateFiles
         [GeneratedRegex(@"\p{IsCJKUnifiedIdeographs}")]
         private static partial Regex ChineseCharactersRegex();
 
-        [GeneratedRegex(@"^(?:(\d+)\s*)?""?(.*)""?$")]
-        private static partial Regex ValueWithOptionalNumberRegex();
+        /// <summary>
+        /// Matches a Paradox localization line of the form <c>key:[version] "value"</c>, capturing
+        /// the value greedily up to the last quote so escaped interior quotes (\") are preserved.
+        /// </summary>
+        [GeneratedRegex(@"^\s*(?<key>[^\s:#""]+):(?<version>\d+)?\s*""(?<value>.*)""\s*(?:#.*)?$")]
+        private static partial Regex LocalizationLineRegex();
     }
 }

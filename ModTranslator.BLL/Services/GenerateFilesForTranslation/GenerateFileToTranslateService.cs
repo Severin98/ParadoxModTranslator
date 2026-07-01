@@ -119,45 +119,41 @@ namespace ModTranslator.BLL.Services.GenerateFilesForTranslation
 
             foreach (string line in fileContents)
             {
-                if (line.Trim().StartsWith('#') || string.IsNullOrWhiteSpace(line))
+                // Lines that are not `key:[version] "value"` (the language header, section
+                // markers, comments and blanks) simply don't match and are skipped.
+                Match match = LocalizationLineRegex().Match(line);
+                if (!match.Success)
                 {
                     continue;
                 }
 
-                if (line.StartsWith(OriginalLanguageCode))
+                string key = match.Groups["key"].Value;
+                string value = match.Groups["value"].Value;
+
+                // Skip blank source entries so they are never queued for translation.
+                if (string.IsNullOrEmpty(value))
                 {
                     continue;
                 }
-                else if (line.StartsWith(NewLanguageCode))
+
+                if (isOriginalLanguage)
                 {
-                    continue;
+                    OriginalLanguageDictionary[key] = value;
                 }
-
-                int separatorIndex = line.IndexOf(':');
-                if (separatorIndex != -1)
+                else
                 {
-                    string key = line[..separatorIndex].Trim();
-                    string remainder = line[(separatorIndex + 1)..].Trim();
-
-                    string value = remainder;
-
-                    Match match = Regex.Match(remainder, @"^(?:(\d+)\s*)?""?(.*)""?$");
-                    if (match.Success)
-                    {
-                        value = match.Groups[2].Value.Trim(' ', '"');
-                    }
-
-                    if (isOriginalLanguage)
-                    {
-                        OriginalLanguageDictionary[key] = value;
-                    }
-                    else
-                    {
-                        NewLanguageDictionary[key] = value;
-                    }
+                    NewLanguageDictionary[key] = value;
                 }
             }
         }
+
+        /// <summary>
+        /// Matches a Paradox localization line of the form <c>key:[version] "value"</c>, with an
+        /// optional version number and an optional trailing comment. The value is captured greedily
+        /// up to the last quote on the line, so escaped interior quotes (\") are preserved.
+        /// </summary>
+        [GeneratedRegex(@"^\s*(?<key>[^\s:#""]+):(?<version>\d+)?\s*""(?<value>.*)""\s*(?:#.*)?$")]
+        private static partial Regex LocalizationLineRegex();
 
         /// <summary>
         /// Identifies keys that are present in the original language dictionary but missing in the new language dictionary,
