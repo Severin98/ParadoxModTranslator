@@ -1,0 +1,170 @@
+<Window x:Class="ModTranslator.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mod Translator"
+        Width="1040" Height="680"
+        MinWidth="880" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackgroundBrush}"
+        FontFamily="Segoe UI">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="28,22,28,4">
+            <TextBlock Text="Mod Translator" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+            <TextBlock Text="Generate translation-ready files and translate your Paradox mod localisation."
+                       FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Content -->
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Generate card -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorder}" Margin="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="1. Generate files to translate" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Grid.Row="1" Margin="0,4,0,16" TextWrapping="Wrap"
+                               Text="Pick source YAML files and choose languages to generate translation-ready copies."
+                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+
+                    <Grid Grid.Row="2" Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="To language" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="toLanguageCombo" Style="{StaticResource ModernComboBox}"
+                                      DisplayMemberPath="Key" SelectedValuePath="Value"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                            <TextBlock Text="Source language" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock x:Name="detectedLanguageText" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Text="Add files to detect the source language automatically."/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="3" Margin="0,0,0,6">
+                        <TextBlock Text="Selected files" Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="clearGenerateButton" Content="Clear" Style="{StaticResource SecondaryButton}"
+                                    Margin="0,0,8,0" Click="ClearGenerateButton_Click"/>
+                            <Button x:Name="addFilesToGenerateButton" Content="Add Files" Style="{StaticResource SecondaryButton}"
+                                    Click="AddFilesToGenerateButton_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="4" Margin="0,0,0,16">
+                        <ListBox x:Name="generateFilesListBox" Style="{StaticResource FileListBox}"
+                                 AllowDrop="True"
+                                 DragEnter="FileListBox_DragEnter" DragOver="FileListBox_DragOver"
+                                 DragLeave="FileListBox_DragLeave" Drop="GenerateFilesListBox_Drop">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,6" Height="24">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Converter={StaticResource PathTailConverter}}"
+                                                   ToolTip="{Binding}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <Button Grid.Column="1" Content="&#x2715;" Style="{StaticResource RemoveButton}"
+                                                DataContext="{Binding}" Click="RemoveGenerateFile_Click"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="generateFilesHint" Style="{StaticResource DropHintText}"
+                                   Text="Drag &amp; drop .yml files or folders here, or click Add Files"/>
+                    </Grid>
+
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="validateButton" Content="Validate" Style="{StaticResource SecondaryButton}"
+                                Margin="0,0,8,0" Click="ValidateButton_Click"/>
+                        <Button x:Name="generateButton" Content="Generate" Style="{StaticResource PrimaryButton}"
+                                Click="GenerateButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Translate card -->
+            <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="2. Translate files" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Grid.Row="1" Margin="0,4,0,16" TextWrapping="Wrap"
+                               Text="Select the generated translation files (or existing ones) and translate them."
+                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+
+                    <Grid Grid.Row="2" Margin="0,0,0,6">
+                        <TextBlock Text="Selected files" Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="clearTranslateButton" Content="Clear" Style="{StaticResource SecondaryButton}"
+                                    Margin="0,0,8,0" Click="ClearTranslateButton_Click"/>
+                            <Button x:Name="addFilesToTranslateButton" Content="Add Files" Style="{StaticResource SecondaryButton}"
+                                    Click="AddFilesToTranslateButton_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="3" Margin="0,0,0,16">
+                        <ListBox x:Name="translateFilesListBox" Style="{StaticResource FileListBox}"
+                                 AllowDrop="True"
+                                 DragEnter="FileListBox_DragEnter" DragOver="FileListBox_DragOver"
+                                 DragLeave="FileListBox_DragLeave" Drop="TranslateFilesListBox_Drop">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,6" Height="24">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Converter={StaticResource PathTailConverter}}"
+                                                   ToolTip="{Binding}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        <Button Grid.Column="1" Content="&#x2715;" Style="{StaticResource RemoveButton}"
+                                                DataContext="{Binding}" Click="RemoveTranslateFile_Click"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="translateFilesHint" Style="{StaticResource DropHintText}"
+                                   Text="Drag &amp; drop .yml files or folders here, or click Add Files"/>
+                    </Grid>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="translateButton" Content="Translate" Style="{StaticResource PrimaryButton}"
+                                Click="TranslateButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

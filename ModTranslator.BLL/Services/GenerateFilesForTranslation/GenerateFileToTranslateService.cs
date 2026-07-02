@@ -18,12 +18,17 @@ namespace ModTranslator.BLL.Services.GenerateFilesForTranslation
         /// extracting missing keys, and creating YAML files for translation.
         /// </summary>
         /// <param name="request">The request containing folder path, files, and language details.</param>
-        /// <returns>A string summarizing any warnings and the total amount of lines to translate.</returns>
-        public async Task<string> GenerateFile(
+        /// <returns>
+        /// A tuple (string message, List&lt;string&gt; generatedFiles):
+        /// - <c>message</c>: a string summarizing any warnings and the total amount of lines to translate.
+        /// - <c>generatedFiles</c>: the full paths of the "ToBeTranslated" files that were written.
+        /// </returns>
+        public async Task<(string message, List<string> generatedFiles)> GenerateFile(
             GenerateFileToTranslateRequest request)
         {
             string outputMessage = "";
             int amountOfLinesToTranslate = 0;
+            List<string> generatedFiles = [];
 
             // Get the values of the langueage to translate from and to
             OriginalLanguageCode = request.FromLanguage.ToString();
@@ -100,10 +105,11 @@ namespace ModTranslator.BLL.Services.GenerateFilesForTranslation
                     await File.WriteAllBytesAsync(outputFilePath, utf8WithBom);
 
                     amountOfLinesToTranslate += FinalDictionary.Count;
+                    generatedFiles.Add(outputFilePath);
                 }
             }
 
-            return $"{outputMessage}Amount of lines to translate: {amountOfLinesToTranslate}";
+            return ($"{outputMessage}Amount of lines to translate: {amountOfLinesToTranslate}", generatedFiles);
         }
 
         /// <summary>

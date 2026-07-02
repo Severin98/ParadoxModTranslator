@@ -9,8 +9,12 @@ namespace ModTranslator.BLL.Services.GenerateFilesForTranslation
         /// extracting missing keys, and creating YAML files for translation.
         /// </summary>
         /// <param name="request">The request containing folder path, files, and language details.</param>
-        /// <returns>A string summarizing any warnings and the total amount of lines to translate.</returns>
-        Task<string> GenerateFile(
+        /// <returns>
+        /// A tuple (string message, List&lt;string&gt; generatedFiles):
+        /// - <c>message</c>: a string summarizing any warnings and the total amount of lines to translate.
+        /// - <c>generatedFiles</c>: the full paths of the "ToBeTranslated" files that were written.
+        /// </returns>
+        Task<(string message, List<string> generatedFiles)> GenerateFile(
             GenerateFileToTranslateRequest request);
     }
 }

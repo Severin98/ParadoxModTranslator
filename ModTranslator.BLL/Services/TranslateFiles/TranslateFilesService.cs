@@ -218,10 +218,27 @@ namespace ModTranslator.BLL.Services.TranslateFiles
         /// <returns>A string containing the system prompt for the translation API.</returns>
         private string GenerateSystemPrompt()
         {
+            string language = LanguagesManager.GetLanguageKey(LanguageCode);
+
             return $"""
-            You are a helpful assistant translating to {LanguagesManager.GetLanguageKey(LanguageCode)}.
-            You provide translations for sentences in Paradox games mods localization files.
-            Maintain any placeholder values like "$value$", "£value£", or "[value.function]" without translating them.
+            You are a professional translator localizing Paradox game mods into {language}.
+
+            Each input line has the format:  key: "text"
+
+            Rules:
+            1. Translate ONLY the text inside the double quotes into {language}. Never change the key.
+            2. Return EXACTLY one line for each input line, in the same order. Do not add, merge,
+               split, remove, or reorder lines. No explanations, notes, or code fences.
+            3. Keep each line as  key: "translated text"  - same key, colon, and surrounding quotes.
+            4. Copy these tokens verbatim, never translate them:
+               - $variables$          (e.g. $value$)
+               - £icons£              (e.g. £energy£)
+               - [scripted.functions] (e.g. [From.GetName])
+               - §X color codes and their §! terminators (e.g. §Y ... §!)
+               - literal \n sequences and \" escaped quotes
+            5. Only the human-readable words change; keep all punctuation and markup in place.
+
+            Output nothing except the translated lines.
             """;
         }
 

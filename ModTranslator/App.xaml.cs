@@ -1,3 +1,5 @@
+using System.Net.Http;
+using System.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModTranslator.BLL.Services.GenerateFilesForTranslation;
@@ -7,15 +9,13 @@ using ModTranslator.BO.Objects.Settings;
 
 namespace ModTranslator
 {
-    internal static class Program
+    public partial class App : Application
     {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        private static void Main()
+        private ServiceProvider? _serviceProvider;
+
+        protected override void OnStartup(StartupEventArgs e)
         {
-            ApplicationConfiguration.Initialize();
+            base.OnStartup(e);
 
             IConfiguration configuration = new ConfigurationBuilder()
                 .SetBasePath(AppContext.BaseDirectory)
@@ -25,18 +25,24 @@ namespace ModTranslator
             AppSettings appSettings = new();
             configuration.Bind(appSettings);
 
-            ServiceProvider serviceProvider = new ServiceCollection()
+            _serviceProvider = new ServiceCollection()
                 .AddSingleton(configuration)
                 .AddSingleton(appSettings)
                 .AddSingleton<IGenerateFileToTranslateService, GenerateFileToTranslateService>()
                 .AddSingleton<ITranslateFilesService, TranslateFilesService>()
                 .AddSingleton<IValidateFilesService, ValidateFilesService>()
                 .AddSingleton<HttpClient>()
-                .AddSingleton<Form1>()
+                .AddSingleton<MainWindow>()
                 .BuildServiceProvider();
 
-            Form1 form = serviceProvider.GetRequiredService<Form1>();
-            Application.Run(form);
+            MainWindow window = _serviceProvider.GetRequiredService<MainWindow>();
+            window.Show();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _serviceProvider?.Dispose();
+            base.OnExit(e);
         }
     }
 }
